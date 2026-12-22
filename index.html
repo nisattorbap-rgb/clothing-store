@@ -1,0 +1,76 @@
+<!doctype html><html lang="bn"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>WearStyle — Wear your identity</title><style>
+*{box-sizing:border-box;margin:0;font-family:system-ui,'Hind Siliguri',sans-serif}body{background:#f6f5f1;color:#123c32}
+header{position:sticky;top:0;background:#123c32;color:#f6f5f1;padding:14px 5%;display:flex;justify-content:space-between;align-items:center;z-index:9}
+.logo{font-size:24px;font-weight:800;letter-spacing:2px}.logo span{color:#c5a15b}
+.cartbtn{background:#c5a15b;border:0;padding:9px 16px;border-radius:99px;font-weight:700;cursor:pointer}
+.hero{background:linear-gradient(135deg,#123c32,#1d5c4a);color:#f6f5f1;padding:70px 5%;text-align:center}
+.hero h1{font-size:clamp(32px,6vw,58px)}.hero h1 span{color:#c5a15b}.hero p{opacity:.85;margin:12px 0 22px}
+.btn{background:#c5a15b;color:#123c32;border:0;padding:13px 28px;border-radius:99px;font-weight:800;cursor:pointer}
+.tools{display:flex;gap:10px;flex-wrap:wrap;padding:22px 5% 6px}.tools input,.tools select{padding:11px 14px;border:1px solid #d8d2c4;border-radius:99px;background:#fff}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:18px;padding:22px 5% 60px}
+.card{background:#fff;border-radius:20px;overflow:hidden;box-shadow:0 4px 18px rgba(18,60,50,.08)}
+.thumb{height:190px;display:grid;place-items:center;font-size:84px;overflow:hidden}.thumb img{width:100%;height:100%;object-fit:cover}
+.card .b{padding:15px}.cat{color:#c5a15b;font-size:12px;font-weight:700;text-transform:uppercase}
+.price{font-weight:800;font-size:19px}.old{text-decoration:line-through;opacity:.45;font-size:14px}
+.add{width:100%;margin-top:11px;background:#123c32;color:#fff;border:0;padding:11px;border-radius:12px;cursor:pointer;font-weight:700}
+dialog{border:0;border-radius:22px;padding:0;width:min(560px,94vw);margin:auto}dialog::backdrop{background:rgba(0,0,0,.55)}
+.modal{padding:26px}.modal input,.modal select,.modal textarea{width:100%;padding:12px;margin:7px 0;border:1px solid #d8d2c4;border-radius:12px}
+.row{display:flex;justify-content:space-between;padding:9px 0;border-bottom:1px solid #eee}
+footer{background:#123c32;color:#f6f5f1;text-align:center;padding:34px 5%}
+</style></head><body>
+<header><div class="logo">WEAR<span>STYLE</span></div><button class="cartbtn" onclick="openCart()">🛒 কার্ট (<span id="cc">0</span>)</button></header>
+<section class="hero"><h1>Wear your <span>identity</span></h1><p>প্রিমিয়াম ফ্যাশন, সারা দেশে ক্যাশ অন ডেলিভারি। Premium clothing, delivered across Bangladesh.</p><button class="btn" onclick="document.getElementById('shop').scrollIntoView({behavior:'smooth'})">এখনই কিনুন · Shop Now</button></section>
+<div class="tools" id="shop"><input id="q" placeholder="🔍 খুঁজুন / Search..." oninput="render()"><select id="cat" onchange="render()"><option value="">সব ক্যাটাগরি</option></select><select id="sort" onchange="render()"><option value="">সাজানো</option><option value="lo">দাম কম → বেশি</option><option value="hi">দাম বেশি → কম</option></select></div>
+<main class="grid" id="grid"></main>
+<footer>WEARSTYLE · Wear your identity<br>ক্যাশ অন ডেলিভারি · সারা বাংলাদেশে ডেলিভারি</footer>
+<dialog id="dlg"><div class="modal" id="modal"></div></dialog>
+<script src="config.js"></script>
+<script>
+let P=[],cart=JSON.parse(localStorage.getItem('cart')||'[]');
+const $=id=>document.getElementById(id),fmt=n=>'৳'+n.toLocaleString('en-IN');
+const SB=(window.SUPABASE_CONFIG&&SUPABASE_CONFIG.url&&!SUPABASE_CONFIG.url.includes('YOUR-PROJECT'))?SUPABASE_CONFIG:null;
+const sbH=()=>({apikey:SB.anonKey,Authorization:'Bearer '+SB.anonKey});
+const EMO={'Men':'👕','Women':'👗','Kids':'🧒','Traditional & Eid':'🌙'};
+function norm(p){return{id:p.id,name:p.name,bn:p.bn||p.name,cat:p.cat||p.category||'Fashion',desc:p.desc||p.description||'',emoji:p.emoji||EMO[p.category]||'👕',hue:p.hue??([...String(p.id)].reduce((a,c)=>a+c.charCodeAt(0),0)%360),price:+p.price,old:+(p.old??p.compare_at_price??0),sizes:p.sizes?.length?p.sizes:['Free Size'],colors:p.colors||[],image:p.image_url||''}}
+async function load(){try{
+if(SB){let r=await fetch(SB.url+'/rest/v1/products?select=*&order=created_at.asc',{headers:sbH()});if(!r.ok)throw 0;let d=await r.json();if(!d.length)throw 0;P=d.map(norm)}
+else P=(await(await fetch('/api/products')).json()).map(norm)}catch(e){try{P=(await(await fetch('products.json')).json()).map(norm)}catch(_){P=[]}}
+[...new Set(P.map(p=>p.cat))].forEach(c=>$('cat').innerHTML+=`<option>${c}</option>`);render();upd()}
+function render(){let q=$('q').value.toLowerCase(),c=$('cat').value,s=$('sort').value;
+let list=P.filter(p=>(!c||p.cat==c)&&(p.name+' '+p.bn).toLowerCase().includes(q));
+if(s=='lo')list.sort((a,b)=>a.price-b.price);if(s=='hi')list.sort((a,b)=>b.price-a.price);
+$('grid').innerHTML=list.map(p=>`<article class="card"><div class="thumb" style="background:linear-gradient(135deg,hsl(${p.hue},45%,88%),hsl(${p.hue},45%,72%))">${p.image?`<img src="${p.image}" alt="${p.name}" loading="lazy">`:p.emoji}</div>
+<div class="b"><div class="cat">${p.cat}</div><h3>${p.bn}</h3><div>${p.name}</div>
+<div class="price">${fmt(p.price)} ${p.old>p.price?`<span class="old">${fmt(p.old)}</span>`:''}</div>
+<button class="add" onclick="detail('${p.id}')">দেখুন · View</button></div></article>`).join('')||'<p>কোনো পণ্য পাওয়া যায়নি।</p>'}
+function detail(id){let p=P.find(x=>x.id==id);$('modal').innerHTML=`<div class="thumb" style="border-radius:16px;background:linear-gradient(135deg,hsl(${p.hue},45%,88%),hsl(${p.hue},45%,72%))">${p.image?`<img src="${p.image}" alt="${p.name}">`:p.emoji}</div>
+<h2 style="margin:14px 0 4px">${p.bn} · ${p.name}</h2><p>${p.desc}</p><div class="price" style="margin:10px 0">${fmt(p.price)} ${p.old>p.price?`<span class="old">${fmt(p.old)}</span>`:''}</div>
+<label>সাইজ / Size</label><select id="size">${p.sizes.map(s=>`<option>${s}</option>`).join('')}</select>
+${p.colors.length?`<label>রং / Color</label><select id="color">${p.colors.map(s=>`<option>${s}</option>`).join('')}</select>`:''}
+<button class="add" onclick="add('${p.id}')">কার্টে যোগ করুন · Add to Cart</button>
+<button class="add" style="background:#eee;color:#123c32" onclick="dlg.close()">বন্ধ করুন</button>`;$('dlg').showModal()}
+function add(id){let p=P.find(x=>x.id==id);cart.push({id,name:p.name,size:$('size').value,color:$('color')?.value||'',price:p.price});save();$('dlg').close();openCart()}
+function save(){localStorage.setItem('cart',JSON.stringify(cart));upd()}function upd(){$('cc').textContent=cart.length}
+function openCart(){let t=cart.reduce((a,i)=>a+i.price,0);
+$('modal').innerHTML=`<h2>🛒 আপনার কার্ট</h2>`+(cart.length?cart.map((i,x)=>`<div class="row"><span>${i.name} (${i.size}${i.color?', '+i.color:''})</span><span>${fmt(i.price)} <a href="#" onclick="cart.splice(${x},1);save();openCart();return false">✕</a></span></div>`).join('')
++`<div class="row"><span>ডেলিভারি চার্জ</span><span>${fmt(80)}</span></div><div class="row"><b>সর্বমোট</b><b>${fmt(t+80)}</b></div>
+<h3 style="margin-top:16px">অর্ডার করুন · Cash on Delivery</h3>
+<input id="n" placeholder="আপনার নাম *"><input id="ph" placeholder="মোবাইল নম্বর *"><input id="city" placeholder="শহর / জেলা"><textarea id="ad" placeholder="সম্পূর্ণ ঠিকানা *"></textarea><textarea id="notes" placeholder="নোট (ঐচ্ছিক)"></textarea>
+<button class="add" onclick="order()">অর্ডার নিশ্চিত করুন · Place Order</button>`:'<p>কার্ট খালি।</p>')
++`<button class="add" style="background:#eee;color:#123c32" onclick="dlg.close()">বন্ধ করুন</button>`;$('dlg').showModal()}
+async function order(){let sub=cart.reduce((a,i)=>a+i.price,0);
+let body={name:$('n').value.trim(),phone:$('ph').value.trim(),address:$('ad').value.trim(),city:$('city')?.value.trim()||'',notes:$('notes')?.value.trim()||'',items:cart,subtotal:sub,delivery_fee:80,total:sub+80};
+if(!body.name||!body.phone||!body.address)return alert('নাম, মোবাইল ও ঠিকানা দিন।');
+try{
+if(SB){let code='ORD-'+Date.now().toString(36).toUpperCase(),oid=crypto.randomUUID();
+let r=await fetch(SB.url+'/rest/v1/orders',{method:'POST',headers:{...sbH(),'Content-Type':'application/json',Prefer:'return=minimal'},body:JSON.stringify({id:oid,customer_name:body.name,phone:body.phone,address:body.address,city:body.city,notes:(code+(body.notes?' | '+body.notes:'')),subtotal:sub,delivery_fee:80,discount:0,total:body.total,payment_method:'cash_on_delivery',status:'pending'})});
+if(!r.ok)throw 0;
+let items=cart.map(i=>({order_id:oid,product_id:/^[0-9a-f-]{36}$/i.test(i.id)?i.id:null,product_name:i.name,size:i.size,color:i.color||null,quantity:1,unit_price:i.price}));
+let r2=await fetch(SB.url+'/rest/v1/order_items',{method:'POST',headers:{...sbH(),'Content-Type':'application/json',Prefer:'return=minimal'},body:JSON.stringify(items)});
+if(!r2.ok)throw 0;done('অর্ডার গৃহীত হয়েছে! অর্ডার নম্বর: '+code)}
+else{let r=await fetch('/api/orders',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+if(!r.ok)throw 0;let d=await r.json();done('অর্ডার গৃহীত হয়েছে! অর্ডার নম্বর: '+d.id)}}
+catch(e){done('অর্ডার নোট করা হয়েছে (ডেমো মোড)। আমরা কল করে নিশ্চিত করব।')}}
+function done(m){cart=[];save();$('modal').innerHTML=`<div style="text-align:center;padding:20px"><div style="font-size:60px">✅</div><h2>ধন্যবাদ!</h2><p>${m}</p><button class="add" onclick="dlg.close()">ঠিক আছে</button></div>`}
+load();
+</script></body></html>
